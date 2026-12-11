@@ -238,9 +238,9 @@ struct UpdateBannerView: View {
                     .foregroundStyle(Theme.accent)
             }
             .font(.system(size: 12.5))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Theme.activeFill)
+            .glassBanner(Theme.activeFill)
         }
     }
 }

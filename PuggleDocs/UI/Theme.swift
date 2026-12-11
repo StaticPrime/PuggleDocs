@@ -12,6 +12,9 @@ nonisolated enum Theme {
     static let accent = Color(red: 0x0B / 255, green: 0x57 / 255, blue: 0xD0 / 255)
     static let divider = Color(red: 0xC7 / 255, green: 0xC7 / 255, blue: 0xC7 / 255)
     static let bannerFill = Color(red: 0xFE / 255, green: 0xF7 / 255, blue: 0xE0 / 255)
+    /// The Download button's pale blue, and its words'.
+    static let downloadFill = Color(red: 0.76, green: 0.87, blue: 1.0)
+    static let downloadText = Color(red: 0.0, green: 0.12, blue: 0.27)
 
     static let selection = NSColor(srgbRed: 0xAC / 255, green: 0xCE / 255, blue: 0xF7 / 255, alpha: 1)
     static let rulerTick = NSColor(srgbRed: 0x5F / 255, green: 0x63 / 255, blue: 0x68 / 255, alpha: 1)

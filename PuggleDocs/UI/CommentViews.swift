@@ -378,7 +378,8 @@ struct AddCommentButton: View {
                 .font(.system(size: 15))
                 .foregroundStyle(hovering ? Theme.accent : Theme.secondaryText)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.white))
+                .background(Circle().fill(Color.white.opacity(0.7)))
+                .glass(in: Circle(), interactive: true)
                 .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                 .contentShape(Circle())
         }
@@ -461,7 +462,6 @@ struct CommentHistoryView: View {
                 .padding(.vertical, 10)
         }
         .frame(width: 380)
-        .background(Color.white)
     }
 
     private func row(_ thread: CommentThread) -> some View {

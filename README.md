@@ -12,9 +12,11 @@ PuggleDocs is a full word processor for the Mac, with real pages, rulers and sty
 
 It opens and saves Word (.docx), OpenDocument (.odt), Rich Text (.rtf), Markdown (.md), web page (.html) and plain text (.txt) files, and exports PDF and EPUB.
 
-PuggleDocs is free, needs no account of its own and has no tracking. It runs inside Apple's app sandbox, and the only connection it makes itself is to GitHub as it opens, to see whether there's a new version (macOS takes the documents you share to and from iCloud for it). It runs on Macs with Apple silicon and macOS 14 Sonoma or later. It's written in Swift with AppKit, TextKit and SwiftUI, and is part of the PuggleSoft family with [PuggleSheets](https://github.com/StaticPrime/PuggleSheets) and [PuggleSlides](https://github.com/StaticPrime/PuggleSlides).
+PuggleDocs is free, needs no account of its own and has no tracking. It runs inside Apple's app sandbox, and the only connection it makes itself is to GitHub, to see whether there's a new version, as it opens and when you ask (macOS takes the documents you share to and from iCloud for it). It runs on Macs with Apple silicon and macOS 14 Sonoma or later. It's written in Swift with AppKit, TextKit and SwiftUI, and is part of the PuggleSoft family with [PuggleSheets](https://github.com/StaticPrime/PuggleSheets) and [PuggleSlides](https://github.com/StaticPrime/PuggleSlides).
 
 ## Features
+
+What's behind PuggleDocs's window shows softly through its header, toolbar and outline. On macOS 26 and later, the toolbar, the header buttons, find and replace, the word count, the buttons floating over the page and the banners at the top of the window are Liquid Glass; on macOS 14 and 15 they're frosted glass instead. Pages and comment cards stay solid, to be read easily, and with Reduce Transparency on (System Settings ▸ Accessibility ▸ Display) the glass turns solid.
 
 ### Writing and formatting
 
@@ -67,6 +69,7 @@ PuggleDocs is free, needs no account of its own and has no tracking. It runs ins
 
 - **Splash screen.** As it opens, PuggleDocs shows its logo while it asks GitHub whether there's a new version. If GitHub hasn't answered within 5 seconds, PuggleDocs opens without waiting for it.
 - **Automatic Updates.** PuggleDocs ▸ Settings… (⌘,), on unless you turn it off. When PuggleDocs opens and there's a new version, the splash screen says "PuggleDocs is Updating" with a bar showing the download as it arrives, then an "Updating…" bar showing macOS's installer putting it in place, and the new version opens, with any documents that were waiting to open. macOS asks for an administrator's password to install it, as PuggleDocs is installed for everyone on the Mac. Cancelling the download or the password dialog opens PuggleDocs as it is, and that version isn't installed by itself again; the banner offers it instead.
+- **Check for Updates.** PuggleDocs ▸ Check for Updates…, under About PuggleDocs, checks at once, whether or not Automatic Updates is on. It asks whether to install a newer version, even one whose installation you stopped before, or says that PuggleDocs is up to date or that the check got no answer.
 - **Update banner.** With Automatic Updates off, a banner at the top of each window says when a new version is available. **Click Here** downloads and installs it the same way, then closes the open documents (saving them) and opens them again in the new version. **Dismiss** hides the banner until PuggleDocs next opens.
 - **Checked before it's installed.** An update is installed only if it's the file the release describes (its size and SHA-256), signed by the same developer as the copy that's running, and notarized by Apple.
 - **App Store.** A copy from the App Store is kept up to date by the App Store. When the App Store has a new version, the banner says so, and Click Here opens PuggleDocs's page there.
@@ -125,7 +128,7 @@ Tools/release.sh major      # a major update: 1.2.3 → 2.0.0
 
 The script raises the version and the build number in the Xcode project, commits "Release version 1.2.4", tags it `v1.2.4` and pushes both. The tag starts the Release workflow on GitHub, which builds the installer with `Tools/make-installer.sh` and publishes it as a GitHub release. The installer keeps the same name in every release, so https://github.com/StaticPrime/PuggleDocs/releases/latest/download/PuggleDocs.pkg always downloads the newest one. `Tools/release.sh --dry-run` shows the next version without changing anything. The workflow doesn't run the tests, so run them (Tests, below) before releasing.
 
-Each release also gets `update.json`, which describes the installer (its version, build, minimum macOS, address, size and SHA-256). PuggleDocs reads https://github.com/StaticPrime/PuggleDocs/releases/latest/download/update.json as it opens, to find new versions. Only a signed and notarized release can update copies already installed: the update installer turns down anything else.
+Each release also gets `update.json`, which describes the installer (its version, build, minimum macOS, address, size and SHA-256). PuggleDocs reads https://github.com/StaticPrime/PuggleDocs/releases/latest/download/update.json as it opens, and when you choose Check for Updates…, to find new versions. Only a signed and notarized release can update copies already installed: the update installer turns down anything else.
 
 To sign and notarize releases, add these secrets under the repository's Settings ▸ Secrets and variables ▸ Actions. Without them, releases are published unsigned, with a warning on the run.
 
@@ -181,7 +184,7 @@ The document model, file formats and the engine that keeps shared documents the 
 cd Packages/PuggleDocsKit && swift test
 ```
 
-Debug builds also include an end-to-end check that drives the real editor and prints `SELFTEST PASS/FAIL` lines. It covers typing, lists, styles, undo, copy/paste, page breaks, links, images, tables, headers and footers, find and replace, the outline, printing, PDF export, live word count, comments, suggesting mode, and DOCX/ODT/RTF/HTML round trips:
+Debug builds also include an end-to-end check that drives the real editor and prints `SELFTEST PASS/FAIL` lines. It covers typing, lists, styles, undo, copy/paste, page breaks, links, images, tables, headers and footers, find and replace, the outline, printing, PDF export, live word count, comments, suggesting mode, DOCX/ODT/RTF/HTML round trips, and Check for Updates… under About PuggleDocs:
 
 ```sh
 build/DerivedData/Build/Products/Debug/PuggleDocs.app/Contents/MacOS/PuggleDocs -PDSelfTest YES
@@ -193,7 +196,7 @@ A second suite checks collaboration end to end on a stand-in for iCloud, with si
 build/DerivedData/Build/Products/Debug/PuggleDocs.app/Contents/MacOS/PuggleDocs -PDSelfTest YES -PDSelfTestSuite collaboration
 ```
 
-Other debug launch arguments: `-PDSampleDocument YES` fills new documents with sample content. `-PDSnapshot name.png` saves a screenshot of the first window (or its open sheet) to the app's temporary folder and quits. Combine it with `-PDWindowWidth`, `-PDZoom`, `-PDPageColor RRGGBB`, `-PDOpenSheet pageSetup|wordCount|customSpacing|tableProperties|shortcuts`, `-PDExportPDF name.pdf`, `-PDOpenEditable YES` (when opening a PDF), `-PDFind word`, `-PDShowLink editor|preview`, `-PDInsertTestImage YES`, `-PDInsertTestTable YES`, `-PDHeaderFooter YES`, `-PDShowTablePicker YES`, `-PDShowOutline YES`, `-PDShowAbout YES` or `-PDComments sample|active|draft|selection|history|suggestions` (example comments and suggestions in the sample document) to check layouts. `-PDStandInCloud YES` collaborates through the stand-in for iCloud, and with `-PDCollaborationDemo YES` too the window's document is shared with two simulated people who open it, type and comment (add `-PDOpenSheet collaborate` for the Collaborate sheet, or `-PDDemoOffline YES` to show it while iCloud can't be reached). `-PDOpenSheet settings` opens Settings.
+Other debug launch arguments: `-PDSampleDocument YES` fills new documents with sample content. `-PDAppearance dark` (or `light`) runs the app as on a Mac set that way (its windows stay light), and `-PDFrostedGlass YES` with the glass of macOS 14 and 15. `-PDSnapshot name.png` saves a picture of the first window, with its sheet or popover (or of the Settings or About window), to the app's temporary folder and quits; `-PDSnapshotPrint YES` prints it too, in base64, for when that folder can't be read from outside. Combine it with `-PDWindowWidth`, `-PDZoom`, `-PDPageColor RRGGBB`, `-PDOpenSheet pageSetup|wordCount|customSpacing|tableProperties|shortcuts`, `-PDExportPDF name.pdf`, `-PDOpenEditable YES` (when opening a PDF), `-PDFind word`, `-PDShowLink editor|preview`, `-PDInsertTestImage YES`, `-PDInsertTestTable YES`, `-PDHeaderFooter YES`, `-PDShowTablePicker YES`, `-PDShowOutline YES`, `-PDShowAbout YES`, `-PDCheckForUpdates YES` (chooses Check for Updates…, and shows what it answers) or `-PDComments sample|active|draft|selection|history|suggestions` (example comments and suggestions in the sample document) to check layouts. `-PDStandInCloud YES` collaborates through the stand-in for iCloud, and with `-PDCollaborationDemo YES` too the window's document is shared with two simulated people who open it, type and comment (add `-PDOpenSheet collaborate` for the Collaborate sheet, or `-PDDemoOffline YES` to show it while iCloud can't be reached). `-PDOpenSheet settings` opens Settings.
 
 For updates: `-UpdateDemo splash|downloading|waiting|installing|restarting|banner|appstore` shows that part of updating with made-up values and no network (combine it with `-PDSnapshot`), and `-UpdateDemo relaunch` opens a new copy of the app and quits, as the end of an update does. `-UpdateFeedURL <address of an update.json>` makes a debug build check there (a server on this Mac can serve one over plain HTTP); with `-UpdateDryRun YES` too, the update installer only checks the downloaded package, as it does before asking for a password, then the installation is acted out without the password dialog (nothing is installed) and the app opens a new copy of itself, as it does after a real update. `-UpdateAppStoreBundleID <bundle identifier>` asks the App Store about that app instead, as a copy from the App Store would. `-ShowsSplash NO` opens without the splash screen, as the self-tests and screenshots do. The update check writes what it finds to the Mac's log under the Updates category.
 
@@ -206,7 +209,7 @@ PuggleDocs/                 macOS app target (files are picked up automatically 
                             badges, and a stand-in for iCloud for debug runs
   Document/                 PuggleDocument (editable documents) and PDFViewerDocument (PDF viewer)
   Editor/                   Paged text system, list rendering, typing behaviours, commands
-  UI/                       Window controllers, SwiftUI header and toolbar, ruler, menus, dialogs
+  UI/                       Window controllers, SwiftUI header and toolbar, ruler, menus, dialogs, theme and glass
   Updates/                  The splash screen, the update check, download and installation, the banner, Settings
   Resources/                Asset catalog (app icon, About window logo)
 UpdateInstaller/            The update installer service (outside the sandbox), inside the app

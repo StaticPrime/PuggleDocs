@@ -69,6 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func showAboutWindow(_ sender: Any?) { AboutWindowController.show() }
 
+    /// PuggleDocs ▸ Check for Updates…: what it finds shows on the window in front.
+    @objc func checkForUpdates(_ sender: Any?) {
+        // The document's window, not a panel or popover that has the keyboard just now.
+        UpdateController.shared.checkForUpdates(in: NSApp.mainWindow ?? NSApp.keyWindow)
+    }
+
     @objc func showSettings(_ sender: Any?) { SettingsWindowController.show() }
 }
 
@@ -169,11 +175,17 @@ func addSampleComments(_ controller: DocumentWindowController, mode: String) {
 
 /// Launch arguments used during development to verify rendering without manual interaction:
 /// `-PDSampleDocument YES` fills new documents with sample content,
-/// `-PDSnapshot <file name>` writes a PNG of the first window to the app's temporary folder and quits.
+/// `-PDSnapshot <file name>` writes a PNG of the first window, with its sheet or popover, to the app's temporary folder
+/// and quits (`-PDSnapshotPrint YES` prints it too, in base64, for when that folder can't be read from outside).
+/// `-PDAppearance dark` (or `light`) runs the app as on a Mac set that way, and `-PDFrostedGlass YES` with the glass of
+/// macOS 14 and 15.
 enum DebugLaunchOptions {
     static var wantsSample: Bool { UserDefaults.standard.bool(forKey: "PDSampleDocument") }
 
     static func runIfRequested() {
+        if let appearance = UserDefaults.standard.string(forKey: "PDAppearance") {
+            NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        }
         guard let name = UserDefaults.standard.string(forKey: "PDSnapshot") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if UserDefaults.standard.bool(forKey: "PDOpenEditable"),
@@ -181,6 +193,9 @@ enum DebugLaunchOptions {
                 viewer.openAsEditableDocument()
             }
             guard let controller = NSApp.windows.compactMap({ $0.windowController as? DocumentWindowController }).first else { return }
+            // The picture shows the window as it looks in front.
+            NSApp.activate()
+            controller.window?.makeKeyAndOrderFront(nil)
             let width = UserDefaults.standard.double(forKey: "PDWindowWidth")
             if width > 0, let window = controller.window {
                 window.setContentSize(NSSize(width: width, height: window.contentLayoutRect.height))
@@ -259,35 +274,62 @@ enum DebugLaunchOptions {
             if UserDefaults.standard.bool(forKey: "PDShowAbout"), let appMenu = NSApp.mainMenu?.items.first?.submenu {
                 appMenu.performActionForItem(at: appMenu.indexOfItem(withTitle: "About PuggleDocs"))
             }
+            if UserDefaults.standard.bool(forKey: "PDCheckForUpdates"), let appMenu = NSApp.mainMenu?.items.first?.submenu {
+                // Once the app is in front, so the window is there for the answer to show on.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    appMenu.performActionForItem(at: appMenu.indexOfItem(withTitle: "Check for Updates…"))
+                }
+            }
         }
         let settle = UserDefaults.standard.bool(forKey: "PDCollaborationDemo") ? 5.0 : (UserDefaults.standard.string(forKey: "PDComments") == nil ? 2.5 : 3.5)
-        DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
-            guard let documentWindow = NSApp.windows.first(where: { $0.windowController is DocumentWindowController })
-                    ?? NSApp.windows.first(where: { $0.windowController is PDFWindowController }),
-                  case let popover = NSApp.windows.first(where: { String(describing: type(of: $0)).contains("Popover") && $0.isVisible }),
-                  case let about = NSApp.windows.first(where: { $0.windowController is AboutWindowController && $0.isVisible }),
-                  case let update = NSApp.windows.first(where: { $0.windowController is UpdateWindowController && $0.isVisible }),
-                  case let window = update ?? SettingsWindowController.visibleWindow ?? about ?? popover ?? documentWindow.attachedSheet ?? documentWindow,
-                  let view = window.contentView?.superview ?? window.contentView else {
-                print("PDSnapshot: no document window")
-                NSApp.terminate(nil)
-                return
-            }
-            if let controller = documentWindow.windowController as? DocumentWindowController {
-                let editor = controller.editor
-                print("PDSnapshot: pages=\(editor.pages.count) zoom=\(controller.state.zoom) window=\(window.frame.size)")
-            }
-            let bounds = view.bounds
-            if let rep = view.bitmapImageRepForCachingDisplay(in: bounds) {
-                view.cacheDisplay(in: bounds, to: rep)
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-                try? rep.representation(using: .png, properties: [:])?.write(to: url)
-                print("PDSnapshot: \(url.path)")
-            }
-            // Exit directly: quitting normally would wait on any open sheet or unsaved-changes prompt.
-            fflush(stdout)
-            exit(0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + settle) { snapshot(name) }
+    }
+
+    private static func snapshot(_ name: String) {
+        let windows = NSApp.windows.filter { $0.isVisible && $0.frame.width > 1 }
+        let documentWindow = NSApp.windows.first(where: { $0.windowController is DocumentWindowController })
+            ?? NSApp.windows.first(where: { $0.windowController is PDFWindowController })
+        // The splash screen or an update's progress (`-UpdateDemo`), Settings and About are drawn on their own.
+        let update = windows.first { $0.windowController is UpdateWindowController }
+        let about = windows.first { $0.windowController is AboutWindowController }
+        guard let base = update ?? SettingsWindowController.visibleWindow ?? about ?? documentWindow else {
+            print("PDSnapshot: no document window")
+            NSApp.terminate(nil)
+            return
         }
+        if let controller = documentWindow?.windowController as? DocumentWindowController {
+            let editor = controller.editor
+            print("PDSnapshot: pages=\(editor.pages.count) zoom=\(controller.state.zoom) window=\(controller.window?.frame.size ?? .zero)")
+        }
+        // The window, then every window over it (sheets, popovers, alerts).
+        let others = base === documentWindow ? windows.filter { $0 !== base && $0.frame.intersects(base.frame) } : []
+        let shown = [base] + others.sorted(by: { $0.level.rawValue < $1.level.rawValue })
+        let png = windowsImage(shown).flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+        guard let png else {
+            print("PDSnapshot: no picture")
+            exit(1)
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try? png.write(to: url)
+        print("PDSnapshot: \(url.path)")
+        if UserDefaults.standard.bool(forKey: "PDSnapshotPrint") { print("PDSnapshotData: " + png.base64EncodedString()) }
+        // Exit directly: quitting normally would wait on any open sheet or unsaved-changes prompt.
+        fflush(stdout)
+        exit(0)
+    }
+
+    /// The windows, back to front, as the window server draws them together, their glass showing what's under it,
+    /// whatever else is on screen (through `CGWindowListCreateImageFromArray`, looked up at run time: it's deprecated,
+    /// but a debug build may still use it).
+    private static func windowsImage(_ windows: [NSWindow]) -> CGImage? {
+        typealias Create = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray") else { return nil }
+        let create = unsafeBitCast(symbol, to: Create.self)
+        // The array holds the window numbers themselves, not objects, the frontmost first.
+        var numbers = windows.reversed().map { UnsafeRawPointer(bitPattern: $0.windowNumber) }
+        guard let array = CFArrayCreate(nil, &numbers, numbers.count, nil) else { return nil }
+        // Unframed (without the windows' shadows), at full resolution.
+        return create(.null, array, 1 << 0 | 1 << 3)?.takeRetainedValue()
     }
 }
 /// `-PDCollaborationDemo YES` (with `-PDStandInCloud YES`) shares the window's document on the stand-in "iCloud" with

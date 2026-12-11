@@ -21,7 +21,7 @@ struct WordCountBadge: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white).shadow(color: .black.opacity(0.2), radius: 3, y: 1))
+            .glassCard(cornerRadius: 14)
             .padding(4)
         }
     }
@@ -66,12 +66,11 @@ struct ChromeView: View {
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Theme.accent)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Theme.bannerFill)
+                .glassBanner(Theme.bannerFill)
             }
         }
-        .background(Color(nsColor: Theme.canvas))
         // The header shares the title bar band with the window buttons.
         .ignoresSafeArea(.container, edges: .top)
     }
@@ -121,6 +120,8 @@ struct HeaderView: View {
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: titleWidth, height: 24)
                 .padding(.horizontal, 3)
+                // Solid while the name is being typed.
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(titleFocused ? 1 : 0)))
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(titleFocused ? Theme.accent : .clear, lineWidth: 1.5))
                 .hoverBackground()
                 .focused($titleFocused)
@@ -184,13 +185,21 @@ struct HeaderView: View {
                     .fixedSize()
             }
             CollaboratorAvatars(state: state.collaboration)
-            ToolbarIconButton(symbol: "text.bubble", help: "Open comment history (⇧⌥⌘A)", isOn: comments.showsHistory) {
-                comments.showsHistory.toggle()
+            HStack(spacing: 2) {
+                ToolbarIconButton(symbol: "text.bubble", help: "Open comment history (⇧⌥⌘A)", isOn: comments.showsHistory,
+                                  cornerRadius: 14) {
+                    comments.showsHistory.toggle()
+                }
+                .popover(isPresented: $comments.showsHistory, arrowEdge: .bottom) {
+                    CommentHistoryView(model: comments, controller: actions.editor.comments)
+                }
+                ToolbarIconButton(symbol: "clock.arrow.circlepath", help: "Open version history", cornerRadius: 14) {
+                    actions.showVersionHistory()
+                }
             }
-            .popover(isPresented: $comments.showsHistory, arrowEdge: .bottom) {
-                CommentHistoryView(model: comments, controller: actions.editor.comments)
-            }
-            ToolbarIconButton(symbol: "clock.arrow.circlepath", help: "Open version history") { actions.showVersionHistory() }
+            .padding(.horizontal, 3)
+            .padding(.vertical, 1)
+            .glass(in: Capsule())
             if state.showsCollaborateButton { collaborateButton(compact: compact) }
             ToolbarDropdown(help: "Download a copy", showsChevron: false, open: { actions.popUp(.download, from: $0) }) {
                 Group {
@@ -201,10 +210,11 @@ struct HeaderView: View {
                     }
                 }
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color(red: 0.0, green: 0.12, blue: 0.27))
+                .foregroundStyle(Theme.downloadText)
                 .padding(.horizontal, compact ? 10 : 10)
                 .frame(height: 30)
-                .background(Capsule().fill(Color(red: 0.76, green: 0.87, blue: 1.0)))
+                .background(Capsule().fill(Theme.downloadFill.opacity(0.8)))
+                .glass(in: Capsule(), tint: Theme.downloadFill, interactive: true)
                 .fixedSize()
             }
         }
@@ -226,7 +236,9 @@ struct HeaderView: View {
             .foregroundStyle(Color.white)
             .padding(.horizontal, compact ? 10 : 12)
             .frame(height: 30)
-            .background(Capsule().fill(Theme.accent))
+            // A fill of its own: the white words have to read when the window isn't in front.
+            .background(Capsule().fill(Theme.accent.opacity(0.9)))
+            .glass(in: Capsule(), tint: Theme.accent, interactive: true)
             .contentShape(Capsule())
             .fixedSize()
         }
@@ -277,7 +289,7 @@ struct FormattingToolbar: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 40)
-        .background(Capsule().fill(Theme.toolbarFill))
+        .glass(in: Capsule())
     }
 
     /// Groups 0...6; groups at index >= `overflowFrom` are reachable through the overflow button.

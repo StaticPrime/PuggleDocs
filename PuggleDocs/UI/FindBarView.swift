@@ -57,7 +57,7 @@ struct FindBarView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(width: state.showsReplace ? 470 : 400, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.white).shadow(color: .black.opacity(0.22), radius: 6, y: 2))
+            .glassCard(cornerRadius: 18)
             .padding(6)
             .onChange(of: state.query) { _, _ in controller.search() }
             .onChange(of: state.matchCase) { _, _ in controller.search() }

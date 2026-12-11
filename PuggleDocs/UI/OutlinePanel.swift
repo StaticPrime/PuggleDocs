@@ -74,7 +74,6 @@ struct OutlinePanel: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: Theme.canvas))
     }
 }
 
@@ -120,7 +119,9 @@ struct OutlineToggleButton: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.secondaryText)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1))
+                    .background(Circle().fill(Color.white.opacity(0.7)))
+                    .glass(in: Circle(), interactive: true)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .help("Show document outline (⌥⌘A)")

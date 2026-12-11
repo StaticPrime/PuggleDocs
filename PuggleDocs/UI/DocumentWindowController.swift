@@ -23,6 +23,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, Chro
     private let ruler = RulerView()
     private var rulerHeight: NSLayoutConstraint!
     private var outlineWidth: NSLayoutConstraint!
+    private var panelLeading: NSLayoutConstraint!
     private var outlineRefreshScheduled = false
     private var chromeHost: NSHostingView<ChromeView>!
     private var colorPanelTargetsHighlight = false
@@ -88,9 +89,10 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, Chro
     private func buildContent() {
         guard let window else { return }
         let content = NSView()
-        content.wantsLayer = true
-        content.layer?.backgroundColor = Theme.canvas.cgColor
         window.contentView = content
+        // What's behind the window shows through the header, toolbar and outline; the ruler and pages are on a solid panel.
+        let backdrop = WindowBackdrop.makeView()
+        let panel = DocumentPanel()
 
         chromeHost = NSHostingView(rootView: ChromeView(state: state, actions: self))
         chromeHost.sizingOptions = [.intrinsicContentSize]
@@ -99,13 +101,19 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, Chro
         let scrollView = editor.scrollView
         let outline = NSHostingView(rootView: OutlinePanel(state: state, select: { [weak self] entry in self?.go(to: entry) },
                                                             close: { [weak self] in self?.setShowsOutline(false) }))
-        // The panel fills whatever space the constraints give it; it must not size the window.
+        // The panel fills whatever space the constraints give it; it must not size the window. Hidden, it has no width,
+        // and nothing of it may show beside the pages.
         outline.sizingOptions = []
+        outline.clipsToBounds = true
         chromeHost.setContentHuggingPriority(.required, for: .vertical)
         chromeHost.setContentCompressionResistancePriority(.required, for: .vertical)
-        for view in [chromeHost!, ruler, outline, scrollView] as [NSView] {
+        for view in [backdrop, chromeHost!, outline, panel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
+        }
+        for view in [ruler, scrollView] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            panel.content.addSubview(view)
         }
         let findBar = NSHostingView(rootView: FindBarView(state: find.state, controller: find))
         findBar.sizingOptions = [.intrinsicContentSize]
@@ -121,28 +129,38 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, Chro
         content.addSubview(outlineButton)
         outlineWidth = outline.widthAnchor.constraint(equalToConstant: state.showsOutline ? 250 : 0)
         rulerHeight = ruler.heightAnchor.constraint(equalToConstant: RulerView.height)
+        // The outline, when it shows, keeps the panel from the window's edge by itself.
+        panelLeading = panel.leadingAnchor.constraint(equalTo: outline.trailingAnchor, constant: state.showsOutline ? 0 : DocumentPanel.margin)
         NSLayoutConstraint.activate([
+            backdrop.topAnchor.constraint(equalTo: content.topAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             chromeHost.topAnchor.constraint(equalTo: content.topAnchor),
             chromeHost.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             chromeHost.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            ruler.topAnchor.constraint(equalTo: chromeHost.bottomAnchor),
-            ruler.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            ruler.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            rulerHeight,
-            outline.topAnchor.constraint(equalTo: ruler.bottomAnchor),
+            outline.topAnchor.constraint(equalTo: chromeHost.bottomAnchor),
             outline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             outline.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             outlineWidth,
-            outlineButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            outlineButton.topAnchor.constraint(equalTo: ruler.bottomAnchor, constant: 6),
+            panel.topAnchor.constraint(equalTo: chromeHost.bottomAnchor),
+            panelLeading,
+            panel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -DocumentPanel.margin),
+            panel.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -DocumentPanel.margin),
+            ruler.topAnchor.constraint(equalTo: panel.content.topAnchor),
+            ruler.leadingAnchor.constraint(equalTo: panel.content.leadingAnchor),
+            ruler.trailingAnchor.constraint(equalTo: panel.content.trailingAnchor),
+            rulerHeight,
             scrollView.topAnchor.constraint(equalTo: ruler.bottomAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: outline.trailingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            findBar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
+            scrollView.leadingAnchor.constraint(equalTo: panel.content.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: panel.content.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: panel.content.bottomAnchor),
+            outlineButton.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 4),
+            outlineButton.topAnchor.constraint(equalTo: ruler.bottomAnchor, constant: 6),
+            findBar.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -10),
             findBar.topAnchor.constraint(equalTo: ruler.bottomAnchor, constant: 4),
-            badge.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            badge.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -14),
+            badge.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 6),
+            badge.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -6),
         ])
 
         ruler.geometry = { [weak self] in self?.rulerGeometry() }
@@ -224,6 +242,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, Chro
         state.showsOutline = show
         UserDefaults.standard.set(show, forKey: "PDShowOutline")
         outlineWidth.constant = show ? 250 : 0
+        panelLeading.constant = show ? 0 : DocumentPanel.margin
         if show { refreshOutline() }
         ruler.needsDisplay = true
     }

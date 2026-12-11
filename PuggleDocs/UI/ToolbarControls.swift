@@ -67,6 +67,8 @@ struct ToolbarIconButton: View {
     let help: String
     var isOn = false
     var isEnabled = true
+    /// The corners of its highlight: rounder inside a capsule of glass.
+    var cornerRadius: CGFloat = 4
     let action: () -> Void
 
     var body: some View {
@@ -75,7 +77,7 @@ struct ToolbarIconButton: View {
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(isOn ? Theme.accent : Theme.secondaryText)
                 .frame(width: 28, height: 28)
-                .hoverBackground(isOn: isOn)
+                .hoverBackground(isOn: isOn, cornerRadius: cornerRadius)
         }
         .buttonStyle(.plain)
         .focusable(false)
@@ -298,7 +300,7 @@ struct FontSizeControl: View {
                 .font(.system(size: 13))
                 .multilineTextAlignment(.center)
                 .frame(width: 34, height: 24)
-                .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(focused ? 1 : 0)))
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(focused ? 1 : 0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(focused ? Theme.accent : Theme.secondaryText.opacity(0.6), lineWidth: focused ? 1.5 : 1))
                 .focused($focused)
                 .disabled(!isEnabled)

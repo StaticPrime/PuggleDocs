@@ -49,7 +49,8 @@ final class PDFWindowController: NSWindowController, NSWindowDelegate {
         pdfView.interpolationQuality = .high
         thumbnails.pdfView = pdfView
         thumbnails.thumbnailSize = NSSize(width: 96, height: 124)
-        thumbnails.backgroundColor = Theme.canvas
+        // The thumbnails lie on the window's glass.
+        thumbnails.backgroundColor = .clear
 
         buildContent()
         state.title = (document.displayName as NSString?)?.deletingPathExtension ?? "PDF"
@@ -84,15 +85,23 @@ final class PDFWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let content = NSView()
         window.contentView = content
+        let backdrop = WindowBackdrop.makeView()
+        let panel = DocumentPanel()
         let chrome = NSHostingView(rootView: PDFChromeView(state: state, controller: self))
         chrome.sizingOptions = [.intrinsicContentSize]
         chrome.safeAreaRegions = []
-        for view in [chrome, thumbnails, pdfView] as [NSView] {
+        for view in [backdrop, chrome, thumbnails, panel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
+        pdfView.translatesAutoresizingMaskIntoConstraints = false
+        panel.content.addSubview(pdfView)
         thumbnailWidth = thumbnails.widthAnchor.constraint(equalToConstant: 132)
         NSLayoutConstraint.activate([
+            backdrop.topAnchor.constraint(equalTo: content.topAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             chrome.topAnchor.constraint(equalTo: content.topAnchor),
             chrome.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             chrome.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -100,10 +109,14 @@ final class PDFWindowController: NSWindowController, NSWindowDelegate {
             thumbnails.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
             thumbnails.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             thumbnailWidth,
-            pdfView.topAnchor.constraint(equalTo: chrome.bottomAnchor),
-            pdfView.leadingAnchor.constraint(equalTo: thumbnails.trailingAnchor),
-            pdfView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            pdfView.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            panel.topAnchor.constraint(equalTo: chrome.bottomAnchor),
+            panel.leadingAnchor.constraint(equalTo: thumbnails.trailingAnchor, constant: DocumentPanel.margin),
+            panel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -DocumentPanel.margin),
+            panel.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -DocumentPanel.margin),
+            pdfView.topAnchor.constraint(equalTo: panel.content.topAnchor),
+            pdfView.leadingAnchor.constraint(equalTo: panel.content.leadingAnchor),
+            pdfView.trailingAnchor.constraint(equalTo: panel.content.trailingAnchor),
+            pdfView.bottomAnchor.constraint(equalTo: panel.content.bottomAnchor),
         ])
     }
 
@@ -183,16 +196,20 @@ struct PDFChromeView: View {
                     .padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.secondaryText.opacity(0.5), lineWidth: 1))
                 Spacer()
-                ToolbarIconButton(symbol: "printer", help: "Print (⌘P)") { controller.printPDF() }
+                ToolbarIconButton(symbol: "printer", help: "Print (⌘P)", cornerRadius: 14) { controller.printPDF() }
+                    .padding(1)
+                    .glass(in: Circle())
                 Button {
                     controller.openAsEditableDocument()
                 } label: {
                     Label("Open as editable document", systemImage: "doc.text")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color(red: 0.0, green: 0.12, blue: 0.27))
+                        .foregroundStyle(Theme.downloadText)
                         .padding(.horizontal, 12)
                         .frame(height: 30)
-                        .background(Capsule().fill(Color(red: 0.76, green: 0.87, blue: 1.0)))
+                        .background(Capsule().fill(Theme.downloadFill.opacity(0.8)))
+                        .glass(in: Capsule(), tint: Theme.downloadFill, interactive: true)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .help("Copy the PDF's text into a new document you can edit")
@@ -227,11 +244,10 @@ struct PDFChromeView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 40)
-            .background(Capsule().fill(Theme.toolbarFill))
+            .glass(in: Capsule())
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
         }
-        .background(Color(nsColor: Theme.canvas))
         .ignoresSafeArea(.container, edges: .top)
     }
 }

@@ -88,6 +88,13 @@ final class SelfTest {
     }
 
     private func defineSteps() {
+        step("Check for Updates… sits right under About PuggleDocs") {
+            let items = NSApp.mainMenu?.items.first?.submenu?.items ?? []
+            let about = items.firstIndex { $0.title == "About PuggleDocs" }
+            let check = items.firstIndex { $0.action == #selector(AppDelegate.checkForUpdates(_:)) }
+            if check != about.map({ $0 + 1 }) { print("SELFTEST INFO: app menu \(items.map(\.title))") }
+            return about != nil && check == about.map { $0 + 1 }
+        }
         step("typing uses Normal text defaults") {
             self.type("Hello world")
             let spec = FontResolver.spec(from: self.storage.attributes(at: 0, effectiveRange: nil))
